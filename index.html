@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Неоновый Кристалл - Telegram Web3</title>
+    
+    <!-- ПОДКЛЮЧАЕМ БИБЛИОТЕКУ TELEGRAM -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <style>
+        /* Базовые стили под Telegram */
+        body {
+            margin: 0;
+            min-height: 100vh;
+            /* Используем цвета темы Telegram, если они есть, иначе наш неон */
+            background: var(--tg-theme-bg-color, #0d0d1a);
+            color: var(--tg-theme-text-color, #fff);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            padding-top: 20px;
+            padding-bottom: 50px;
+        }
+
+        /* Игровой интерфейс */
+        #game-screen {
+            display: flex; 
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+
+        /* Верхняя панель */
+        .top-bar {
+            width: 90%;
+            max-width: 800px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+            color: var(--tg-theme-hint-color, #888);
+            font-size: 1.2rem;
+        }
+
+        /* Информационные панели */
+        .header { text-align: center; margin-bottom: 20px; }
+        #score-board {
+            font-size: 3.5rem;
+            font-weight: bold;
+            text-shadow: 0 0 15px currentColor; 
+            transition: color 0.5s, text-shadow 0.5s;
+        }
+        #passive-board { font-size: 1.2rem; color: #aaa; }
+
+        /* Промокоды */
+        .promo-section {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            background: #1a1a2e;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #333;
+        }
+        .promo-section input {
+            padding: 10px;
+            font-size: 1rem;
+            border-radius: 6px;
+            border: 1px solid #0ff;
+            background: #0d0d1a;
+            color: #fff;
+            outline: none;
+            text-transform: uppercase;
+        }
+        .promo-section button { padding: 10px 15px; font-size: 1rem; background: #0ff; color: #000; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+        /* Кристалл */
+        .crystal-container {
+            position: relative;
+            margin-bottom: 40px;
+            height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #crystal {
+            font-size: 120px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.05s ease, filter 0.5s ease;
+        }
+        #crystal:active { transform: scale(0.9); }
+
+        /* Вылетающие циферки */
+        .floating-text {
+            position: absolute;
+            font-size: 1.5rem;
+            font-weight: bold;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+            text-shadow: 0 0 5px #fff;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-80px) scale(1.5); }
+        }
+
+        /* Магазин */
+        .section-title {
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-size: 1rem;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .shop-grid {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 800px;
+        }
+        
+        .shop-btn {
+            background: #1a1a2e;
+            color: #fff;
+            border: 2px solid #444;
+            padding: 15px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: all 0.2s;
+            min-width: 160px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .shop-btn span { font-size: 0.8rem; font-weight: normal; margin-top: 5px; color: #aaa; }
+        
+        .shop-btn.affordable { border-color: #0ff; box-shadow: 0 0 10px rgba(0, 255, 255, 0.2); }
+        .shop-btn.affordable:active { transform: scale(0.95); }
+
+        .shop-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .shop-btn.affordable.item-garden { border-color: #4CAF50; box-shadow: 0 0 10px rgba(76, 175, 80, 0.2); }
+        .shop-btn.affordable.item-pyat { border-color: #F44336; box-shadow: 0 0 10px rgba(244, 67, 54, 0.2); }
+        .shop-btn.affordable.item-apple { border-color: #E0E0E0; box-shadow: 0 0 10px rgba(224, 224, 224, 0.2); }
+    </style>
+</head>
+<body>
+
+    <div id="game-screen">
+        
+        <div class="top-bar">
+            <div id="user-info">Привет, <b id="display-username" style="color: #0ff;">Игрок</b>! 👋</div>
+        </div>
+
+        <div class="promo-section">
+            <input type="text" id="promo-input" placeholder="Промокод">
+            <button onclick="applyPromo()">Активировать</button>
+        </div>
+
+        <div class="header">
+            <div id="score-board"><span id="score">0</span> ⚡</div>
+            <div id="passive-board">Доход: <span id="passive">0</span> ⚡/сек</div>
+        </div>
+
+        <div class="crystal-container">
+            <div id="crystal">💎</div>
+        </div>
+
+        <div class="section-title">Прокачка клика</div>
+        <div class="shop-grid">
+            <button class="shop-btn" id="btn-click">Улучшить палец 👆<br><b id="cost-click">10</b> ⚡<span>+1 за клик</span></button>
+        </div>
+
+        <div class="section-title">Магазин</div>
+        <div class="shop-grid">
+            <button class="shop-btn" id="btn-auto">Робот 🤖<br><b id="cost-auto">50</b> ⚡<span>+1 ⚡/сек</span><span id="own-auto"></span></button>
+            <button class="shop-btn item-garden" id="btn-garden">Сад 🌳<br><b id="cost-garden">1 000</b> ⚡<span>+15 ⚡/сек</span><span id="own-garden"></span></button>
+            <button class="shop-btn item-pyat" id="btn-pyat">Пятерочка 🛒<br><b id="cost-pyat">5 000</b> ⚡<span>+70 ⚡/сек</span><span id="own-pyat"></span></button>
+            <button class="shop-btn item-apple" id="btn-apple">Apple 🍎<br><b id="cost-apple">5 000 000</b> ⚡<span>+278 ⚡/сек</span><span id="own-apple"></span></button>
+        </div>
+    </div>
+
+    <script>
+        // ИНИЦИАЛИЗАЦИЯ TELEGRAM
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Растягиваем игру на весь экран телефона
+        
+        // Получаем данные пользователя из Telegram (если открыто в ТГ)
+        let currentUser = "Игрок";
+        let userId = "guest";
+
+        if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            currentUser = tg.initDataUnsafe.user.first_name; // Имя в ТГ
+            userId = tg.initDataUnsafe.user.id; // Уникальный ID пользователя
+        }
+        
+        document.getElementById('display-username').innerText = currentUser;
+
+        // База данных игры
+        let db = {};
+        const defaultDb = {
+            energy: 0, clickPower: 1, autoPower: 0,
+            costClick: 10, costAuto: 50, ownAuto: 0,
+            costGarden: 1000, ownGarden: 0, costPyat: 5000, ownPyat: 0,
+            costApple: 5000000, ownApple: 0, usedPromos: []
+        };
+
+        // Загрузка сохранений (привязываем к ID телеграма, а не к придуманному имени)
+        const savedData = localStorage.getItem('tg_tapalka_' + userId);
+        if (savedData) {
+            db = JSON.parse(savedData);
+            if (!db.usedPromos) db.usedPromos = [];
+        } else {
+            db = JSON.parse(JSON.stringify(defaultDb)); 
+        }
+
+        function saveGame() {
+            localStorage.setItem('tg_tapalka_' + userId, JSON.stringify(db));
+        }
+
+        // Элементы
+        const crystal = document.getElementById('crystal');
+        const scoreEl = document.getElementById('score');
+        const scoreBoard = document.getElementById('score-board');
+        const passiveEl = document.getElementById('passive');
+        
+        function formatNumber(num) {
+            return Math.floor(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        }
+
+        function applyPromo() {
+            const promoInputEl = document.getElementById('promo-input');
+            const code = promoInputEl.value.trim().toLowerCase();
+            if (code === "") return;
+
+            if (code === '1kk') {
+                if (db.usedPromos.includes('1kk')) {
+                    tg.showAlert("❌ Ты уже использовал этот промокод!"); // Используем красивый алерт Телеграма
+                } else {
+                    db.energy += 1000000;
+                    db.usedPromos.push('1kk');
+                    updateUI();
+                    saveGame();
+                    tg.showAlert("🎉 Секретный промокод активирован!\nПолучено: +1 000 000 ⚡");
+                }
+            } else {
+                tg.showAlert("❌ Такого промокода не существует!");
+            }
+            promoInputEl.value = "";
+        }
+
+        function updateUI() {
+            scoreEl.innerText = formatNumber(db.energy);
+            passiveEl.innerText = formatNumber(db.autoPower);
+
+            let crystalColor = "#0ff";
+            if (db.energy >= 5000000) {
+                crystal.innerText = '❇️'; crystalColor = "#0f0"; 
+            } else if (db.energy >= 1000000) {
+                crystal.innerText = '🔮'; crystalColor = "#b026ff"; 
+            } else {
+                crystal.innerText = '💎'; crystalColor = "#0ff"; 
+            }
+            
+            crystal.style.filter = `drop-shadow(0 0 30px ${crystalColor})`;
+            scoreBoard.style.color = crystalColor;
+            
+            setupButton('btn-click', 'cost-click', db.costClick, null, null);
+            setupButton('btn-auto', 'cost-auto', db.costAuto, 'own-auto', db.ownAuto);
+            setupButton('btn-garden', 'cost-garden', db.costGarden, 'own-garden', db.ownGarden);
+            setupButton('btn-pyat', 'cost-pyat', db.costPyat, 'own-pyat', db.ownPyat);
+            setupButton('btn-apple', 'cost-apple', db.costApple, 'own-apple', db.ownApple);
+        }
+
+        function setupButton(btnId, costId, costObj, ownId, ownObj) {
+            const btn = document.getElementById(btnId);
+            document.getElementById(costId).innerText = formatNumber(costObj);
+            if (ownId) document.getElementById(ownId).innerText = ownObj > 0 ? `(${ownObj})` : "";
+            
+            if (db.energy >= costObj) {
+                btn.disabled = false;
+                btn.classList.add('affordable');
+            } else {
+                btn.disabled = true;
+                btn.classList.remove('affordable');
+            }
+        }
+
+        function createFloatingText(x, y) {
+            const text = document.createElement('div');
+            text.classList.add('floating-text');
+            text.innerText = `+${formatNumber(db.clickPower)}`;
+            text.style.color = scoreBoard.style.color; 
+            text.style.left = `${x - 20}px`;
+            text.style.top = `${y - 40}px`;
+            document.querySelector('.crystal-container').appendChild(text);
+            setTimeout(() => text.remove(), 1000);
+        }
+
+        // Поддержка нажатий на телефонах
+        crystal.addEventListener('pointerdown', (e) => {
+            db.energy += db.clickPower;
+            const rect = document.querySelector('.crystal-container').getBoundingClientRect();
+            createFloatingText(e.clientX - rect.left, e.clientY - rect.top);
+            
+            // Вибрация телефона при клике (Haptic Feedback)
+            tg.HapticFeedback.impactOccurred('light');
+            
+            updateUI();
+        });
+
+        function buyItem(costKey, powerKey, ownKey, powerAdd, costMulti) {
+            if (db.energy >= db[costKey]) {
+                db.energy -= db[costKey];
+                db[powerKey] += powerAdd;
+                if (ownKey) db[ownKey] += 1;
+                db[costKey] = Math.floor(db[costKey] * costMulti);
+                tg.HapticFeedback.notificationOccurred('success'); // Вибрация покупки
+                updateUI();
+                saveGame();
+            }
+        }
+
+        document.getElementById('btn-click').onclick = () => buyItem('costClick', 'clickPower', null, 1, 1.6);
+        document.getElementById('btn-auto').onclick = () => buyItem('costAuto', 'autoPower', 'ownAuto', 1, 1.5);
+        document.getElementById('btn-garden').onclick = () => buyItem('costGarden', 'autoPower', 'ownGarden', 15, 1.3);
+        document.getElementById('btn-pyat').onclick = () => buyItem('costPyat', 'autoPower', 'ownPyat', 70, 1.3);
+        document.getElementById('btn-apple').onclick = () => buyItem('costApple', 'autoPower', 'ownApple', 278, 1.2);
+
+        setInterval(() => {
+            if (db.autoPower > 0) {
+                db.energy += db.autoPower;
+                updateUI();
+            }
+            saveGame();
+        }, 1000);
+
+        // Готовим ТГ к показу игры
+        tg.ready();
+        updateUI();
+    </script>
+</body>
+</html>
